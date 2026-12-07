@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChurnLens — Dataset Analytics, Q&amp;A &amp; Churn Prediction</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">CL</div>
+        <div>
+          <h1>ChurnLens</h1>
+          <p class="subtitle">Customer Churn Dataset Explorer, Natural-Language Q&amp;A &amp; ML Predictor</p>
+        </div>
+      </div>
+      <div class="header-badge" id="dataset-status" aria-live="polite">
+        Loading dataset…
+      </div>
+    </div>
+
+    <nav class="tab-bar" aria-label="Primary workspace">
+      <div role="tablist" aria-label="Workspace sections" class="tablist">
+        <button type="button" role="tab" id="tab-overview" aria-selected="true" tabindex="0" data-panel="panel-overview">
+          Overview &amp; Analytics
+        </button>
+        <button type="button" role="tab" id="tab-ask" aria-selected="false" tabindex="-1" data-panel="panel-ask">
+          Ask Data (Q&amp;A)
+        </button>
+        <button type="button" role="tab" id="tab-predict" aria-selected="false" tabindex="-1" data-panel="panel-predict">
+          Predict Churn
+        </button>
+        <button type="button" role="tab" id="tab-explore" aria-selected="false" tabindex="-1" data-panel="panel-explore">
+          Data Explorer
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="app-main">
+    <!-- TAB 1: OVERVIEW & ANALYTICS -->
+    <section id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" class="tab-panel">
+      <div class="kpi-grid" id="kpi-grid">
+        <article class="kpi-card">
+          <span class="kpi-label">Total Records</span>
+          <strong class="kpi-value" id="kpi-total">—</strong>
+          <span class="kpi-sub" id="kpi-splits">Train + Test CSVs</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Overall Churn Rate</span>
+          <strong class="kpi-value accent-rose" id="kpi-churn">—</strong>
+          <span class="kpi-sub" id="kpi-churn-counts">—</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Avg Total Spend</span>
+          <strong class="kpi-value" id="kpi-spend">—</strong>
+          <span class="kpi-sub" id="kpi-tenure">Avg Tenure: —</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">ML Model Accuracy</span>
+          <strong class="kpi-value accent-emerald" id="kpi-acc">—</strong>
+          <span class="kpi-sub" id="kpi-auc">ROC-AUC: —</span>
+        </article>
+      </div>
+
+      <div class="charts-grid">
+        <article class="card">
+          <header class="card-header">
+            <h2>Churn Rate by Contract Length</h2>
+          </header>
+          <div id="chart-contract" class="bar-chart"></div>
+        </article>
+
+        <article class="card">
+          <header class="card-header">
+            <h2>Churn Rate by Support Calls</h2>
+          </header>
+          <div id="chart-support" class="bar-chart"></div>
+        </article>
+
+        <article class="card">
+          <header class="card-header">
+            <h2>Churn Rate by Payment Delay</h2>
+          </header>
+          <div id="chart-delay" class="bar-chart"></div>
+        </article>
+
+        <article class="card">
+          <header class="card-header">
+            <h2>Top Churn Drivers (ML Feature Importance)</h2>
+          </header>
+          <div id="chart-importance" class="bar-chart"></div>
+        </article>
+      </div>
+
+      <article class="card">
+        <header class="card-header">
+          <h2 id="summary-table-title">Numeric Feature Summary (Churned vs Retained)</h2>
+        </header>
+        <div tabindex="0" role="region" aria-labelledby="summary-table-title" class="table-wrapper">
+          <table>
+            <caption class="visually-hidden">Numeric feature statistics comparing churned and retained customers</caption>
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>Min</th>
+                <th>Max</th>
+                <th>Mean</th>
+                <th>Median</th>
+                <th>Churned Mean</th>
+                <th>Retained Mean</th>
+              </tr>
+            </thead>
+            <tbody id="numeric-summary-body"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- TAB 2: ASK DATA (Q&A) -->
+    <section id="panel-ask" role="tabpanel" aria-labelledby="tab-ask" class="tab-panel" hidden>
+      <div class="qa-layout">
+        <article class="card qa-sidebar">
+          <header class="card-header">
+            <h2>Suggested Questions</h2>
+          </header>
+          <p class="muted-text">Click any question to query the 505k+ customer records instantly.</p>
+          <div id="suggested-questions" class="chip-list"></div>
+
+          <div class="qa-tips">
+            <h3>What you can ask</h3>
+            <ul>
+              <li>Segment comparisons: <em>"Compare churn rate by gender"</em></li>
+              <li>Filtered metrics: <em>"Churn rate for Annual contracts with support calls &gt; 4"</em></li>
+              <li>Churned vs retained: <em>"Average tenure for churned vs retained"</em></li>
+              <li>Top records: <em>"Top customers by total spend"</em></li>
+              <li>Model stats: <em>"How accurate is the prediction model?"</em></li>
+            </ul>
+          </div>
+        </article>
+
+        <div class="qa-main">
+          <article class="card">
+            <form id="ask-form" class="ask-form" novalidate>
+              <div class="ask-controls-row">
+                <div class="field grow">
+                  <label for="ask-input">Ask a question about the dataset</label>
+                  <input
+                    type="text"
+                    id="ask-input"
+                    name="question"
+                    placeholder="e.g., What is the churn rate for Monthly contracts with more than 5 support calls?"
+                    required
+                    minlength="2"
+                    autocomplete="off"
+                  >
+                </div>
+                <div class="field split-select">
+                  <label for="ask-split">Dataset Split</label>
+                  <select id="ask-split" name="split">
+                    <option value="all">Combined (505k)</option>
+                    <option value="train">Training (440k)</option>
+                    <option value="test">Testing (64k)</option>
+                  </select>
+                </div>
+                <div class="field submit-wrap">
+                  <button type="submit" id="ask-submit" class="btn-primary">Ask</button>
+                </div>
+              </div>
+              <p id="ask-error" class="field-error" role="alert" hidden></p>
+            </form>
+          </article>
+
+          <div id="qa-results" class="qa-results" aria-live="polite">
+            <article class="card empty-state">
+              <p>Ask a question above or pick a suggested question to analyze the customer churn dataset.</p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PREDICT CHURN -->
+    <section id="panel-predict" role="tabpanel" aria-labelledby="tab-predict" class="tab-panel" hidden>
+      <div class="predict-layout">
+        <article class="card">
+          <header class="card-header predict-header">
+            <div>
+              <h2 id="predict-form-title">Customer Profile for Churn Prediction</h2>
+              <p class="muted-text">Enter customer attributes to predict churn probability using our trained HistGradientBoosting model.</p>
+            </div>
+            <div class="preset-group">
+              <button type="button" class="btn-secondary btn-sm" data-preset="high">Preset: High Risk</button>
+              <button type="button" class="btn-secondary btn-sm" data-preset="medium">Preset: Medium Risk</button>
+              <button type="button" class="btn-secondary btn-sm" data-preset="low">Preset: Loyal</button>
+            </div>
+          </header>
+
+          <form id="predict-form" aria-labelledby="predict-form-title" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label for="pred-age">Age (18–100)</label>
+                <input type="number" id="pred-age" name="age" min="18" max="100" value="42" required>
+              </div>
+
+              <div class="field">
+                <label for="pred-tenure">Tenure (months, 0–120)</label>
+                <input type="number" id="pred-tenure" name="tenure" min="0" max="120" value="24" required>
+              </div>
+
+              <div class="field">
+                <label for="pred-usage">Usage Frequency (0–100)</label>
+                <input type="number" id="pred-usage" name="usage_frequency" min="0" max="100" value="14" required>
+              </div>
+
+              <div class="field">
+                <label for="pred-support">Support Calls (0–50)</label>
+                <input type="number" id="pred-support" name="support_calls" min="0" max="50" value="3" required>
+              </div>
+
+              <div class="field">
+                <label for="pred-delay">Payment Delay (days, 0–90)</label>
+                <input type="number" id="pred-delay" name="payment_delay" min="0" max="90" value="10" required>
+              </div>
+
+              <div class="field">
+                <label for="pred-spend">Total Spend ($, 0–100,000)</label>
+                <input type="number" id="pred-spend" name="total_spend" min="0" max="100000" step="1" value="620" required>
+              </div>
+
+              <div class="field">
+                <label for="pred-interaction">Last Interaction (days ago, 0–120)</label>
+                <input type="number" id="pred-interaction" name="last_interaction" min="0" max="120" value="12" required>
+              </div>
+            </div>
+
+            <div class="radio-groups-grid">
+              <fieldset class="radio-fieldset">
+                <legend>Gender</legend>
+                <div class="radio-row">
+                  <label class="radio-pill"><input type="radio" name="gender" value="Female" checked> Female</label>
+                  <label class="radio-pill"><input type="radio" name="gender" value="Male"> Male</label>
+                </div>
+              </fieldset>
+
+              <fieldset class="radio-fieldset">
+                <legend>Subscription Type</legend>
+                <div class="radio-row">
+                  <label class="radio-pill"><input type="radio" name="subscription_type" value="Basic"> Basic</label>
+                  <label class="radio-pill"><input type="radio" name="subscription_type" value="Standard" checked> Standard</label>
+                  <label class="radio-pill"><input type="radio" name="subscription_type" value="Premium"> Premium</label>
+                </div>
+              </fieldset>
+
+              <fieldset class="radio-fieldset">
+                <legend>Contract Length</legend>
+                <div class="radio-row">
+                  <label class="radio-pill"><input type="radio" name="contract_length" value="Monthly"> Monthly</label>
+                  <label class="radio-pill"><input type="radio" name="contract_length" value="Quarterly"> Quarterly</label>
+                  <label class="radio-pill"><input type="radio" name="contract_length" value="Annual" checked> Annual</label>
+                </div>
+              </fieldset>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" id="predict-submit" class="btn-primary">Predict Churn Risk</button>
+              <span id="predict-status" class="muted-text" aria-live="polite"></span>
+            </div>
+          </form>
+        </article>
+
+        <aside class="card predict-result-card" id="predict-result" aria-live="polite">
+          <header class="card-header">
+            <h2>Prediction Output</h2>
+          </header>
+          <div class="empty-state">
+            <p>Submit customer details to view churn probability, risk classification, key drivers, and retention actions.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 4: DATA EXPLORER -->
+    <section id="panel-explore" role="tabpanel" aria-labelledby="tab-explore" class="tab-panel" hidden>
+      <article class="card">
+        <search>
+          <form id="explore-form" class="explore-filters">
+            <div class="field">
+              <label for="exp-split">Split</label>
+              <select id="exp-split" name="split">
+                <option value="all">Combined</option>
+                <option value="train">Train</option>
+                <option value="test">Test</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="exp-churn">Churn</label>
+              <select id="exp-churn" name="churn">
+                <option value="">All</option>
+                <option value="1">Churned (1)</option>
+                <option value="0">Retained (0)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="exp-contract">Contract</label>
+              <select id="exp-contract" name="contract_length">
+                <option value="">All</option>
+                <option value="Monthly">Monthly</option>
+                <option value="Quarterly">Quarterly</option>
+                <option value="Annual">Annual</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="exp-sub">Subscription</label>
+              <select id="exp-sub" name="subscription_type">
+                <option value="">All</option>
+                <option value="Basic">Basic</option>
+                <option value="Standard">Standard</option>
+                <option value="Premium">Premium</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="exp-gender">Gender</label>
+              <select id="exp-gender" name="gender">
+                <option value="">All</option>
+                <option value="Female">Female</option>
+                <option value="Male">Male</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="exp-search">Search ID / Text</label>
+              <input type="search" id="exp-search" name="search" placeholder="CustomerID or keyword">
+            </div>
+
+            <div class="field submit-wrap">
+              <button type="submit" class="btn-primary">Apply Filters</button>
+            </div>
+          </form>
+        </search>
+
+        <div class="explorer-meta" id="explorer-meta" aria-live="polite">
+          Loading rows…
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="explorer-table-caption" class="table-wrapper explorer-table-wrap">
+          <table class="explorer-table">
+            <caption id="explorer-table-caption" class="visually-hidden">Customer churn dataset rows</caption>
+            <thead>
+              <tr>
+                <th data-sort="CustomerID">CustomerID</th>
+                <th data-sort="Age">Age</th>
+                <th data-sort="Gender">Gender</th>
+                <th data-sort="Tenure">Tenure</th>
+                <th data-sort="Usage Frequency">Usage Freq</th>
+                <th data-sort="Support Calls">Support Calls</th>
+                <th data-sort="Payment Delay">Payment Delay</th>
+                <th data-sort="Subscription Type">Subscription</th>
+                <th data-sort="Contract Length">Contract</th>
+                <th data-sort="Total Spend">Total Spend</th>
+                <th data-sort="Last Interaction">Last Inter.</th>
+                <th data-sort="Churn">Churn</th>
+              </tr>
+            </thead>
+            <tbody id="explorer-body"></tbody>
+          </table>
+        </div>
+
+        <div class="pagination-bar">
+          <button type="button" id="exp-prev" class="btn-secondary">Previous</button>
+          <span id="exp-page-info" class="muted-text">Page 1 of 1</span>
+          <button type="button" id="exp-next" class="btn-secondary">Next</button>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
+
